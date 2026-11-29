@@ -9,10 +9,13 @@ Run the demo from this folder with `streamlit run app.py`.
 
 These IDs are fixed in `app.py`. Purchase history is taken from rows marked purchased in the dataset; the demo does not add purchases or remove other actual purchases.
 
-## Representative catalog metadata
+## Data and image transparency
 
-`product_name` and `subcategory` are representative labels inferred from the existing brand and category fields. They are not verified real-world SKUs. The original dataset is backed up as `product_recommendation_dataset.pre_demo_backup.csv.bak`; existing customer records, product IDs, prices, and purchase flags are preserved. All 600 entries in `product_images.csv` are labeled `Representative`, not exact product matches.
+This is a portfolio demonstration built with synthetic customer profiles, purchase records, product attributes, prices, ratings, and model-training labels. These records are not real customer transactions or verified retail listings. Product names and subcategories are representative labels inferred from brand/category fields, not verified real-world SKUs. All 600 entries in `product_images.csv` are labeled `Representative`; they are illustrative visuals, not exact product photographs. The app now displays a product name only when its mapping is explicitly marked `Exact Match`, so representative labels are not presented as verified product names. The original dataset is backed up as `product_recommendation_dataset.pre_demo_backup.csv.bak`.
 
 ## Recommendation behavior
 
 The existing `recommend_products()` function, Gaussian Naive Bayes model, preprocessing, and model artifacts are unchanged. The app supplies only in-stock items in the selected product's category, excludes the selected product and items already purchased by that customer, removes duplicate product IDs, and displays up to five model-ranked results. Recommendations are tied to the selected product and purchase history, not gender.
+
+
+**Interpretation:** Gaussian Naive Bayes ranks candidate products using patterns learned from this synthetic dataset. Its scores are model estimates for this demo, not calibrated real-world purchase probabilities or evidence of actual customer preference. Do not present the demo metrics or rankings as results from a production retail system.
