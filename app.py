@@ -220,14 +220,14 @@ def show_product_card(product, rank=None, selected=False, button_key=None):
                 unsafe_allow_html=True,
             )
 
-        product_name = display_details.get("product_name") or product.get("product_name")
-        if product_name and not is_missing(product_name):
+        match_status = display_details.get("match_status")
+        product_name = display_details.get("product_name")
+        if match_status == "Exact Match" and product_name and not is_missing(product_name):
             st.markdown(f"**{display_value(product_name)}**")
 
         st.markdown(
             f"**Product ID**  \n{get_value(product, 'product_id')}"
         )
-        match_status = display_details.get("match_status")
         caption_parts = []
         if match_status:
             match_label = (
@@ -531,6 +531,13 @@ st.markdown(
     </div>
     """,
     unsafe_allow_html=True,
+)
+
+st.info(
+    "Demo data notice: customer profiles, purchase history, product attributes, "
+    "and model training data are synthetic. Product images are representative "
+    "category/brand visuals, not verified exact SKU photos. Model rankings are "
+    "estimates from this synthetic dataset, not real-world buying probabilities."
 )
 
 try:
