@@ -18,3 +18,7 @@ __pycache__/
 # OS files
 .DS_Store
 Thumbs.db
+
+# Local backups and audit artifacts
+backup_before_catalogue_rebuild/
+product_image_audit.csv

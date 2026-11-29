@@ -73,6 +73,10 @@ FALLBACK_IMAGE_URLS = {
 }
 
 SHOWCASE_CUSTOMER_IDS = ("C101778", "C102223")
+CATALOGUE_CSV_NAMES = {
+    "products_catalogue.csv",
+    "products_catalogue_images.csv",
+}
 
 
 def normalize_name(value):
@@ -112,12 +116,91 @@ def load_csv_files():
 
     frames = {}
     for path in dict.fromkeys(files):
+        if path.name in CATALOGUE_CSV_NAMES:
+            continue
         try:
             frames[path] = canonicalize(pd.read_csv(path))
         except Exception as exc:
             raise RuntimeError(f"Could not read {path.name}: {exc}") from exc
 
     return frames
+
+
+@st.cache_data(show_spinner=False)
+def load_real_catalogue():
+    root = Path(__file__).resolve().parent
+    catalogue_path = root / "products_catalogue.csv"
+    images_path = root / "products_catalogue_images.csv"
+    catalogue = pd.read_csv(catalogue_path, dtype=str, keep_default_na=False)
+    images = pd.read_csv(images_path, dtype=str, keep_default_na=False)
+
+    required_catalogue_columns = {
+        "product_id",
+        "product_name",
+        "category",
+        "subcategory",
+        "brand",
+    }
+    required_image_columns = {
+        "product_id",
+        "product_name",
+        "brand",
+        "image_url",
+        "match_status",
+        "http_status",
+        "content_type",
+        "detected_image_type",
+        "final_url",
+        "source_page",
+        "verification_note",
+        "verification_date",
+    }
+    missing_catalogue = required_catalogue_columns - set(catalogue.columns)
+    missing_images = required_image_columns - set(images.columns)
+    if missing_catalogue or missing_images:
+        raise ValueError(
+            "Catalogue files are missing required columns: "
+            f"products={sorted(missing_catalogue)}, "
+            f"images={sorted(missing_images)}"
+        )
+    if catalogue["product_id"].duplicated().any():
+        raise ValueError("products_catalogue.csv contains duplicate product IDs.")
+    if images["product_id"].duplicated().any():
+        raise ValueError(
+            "products_catalogue_images.csv contains duplicate product IDs."
+        )
+    if set(catalogue["product_id"]) != set(images["product_id"]):
+        raise ValueError(
+            "Catalogue and image mapping must cover exactly the same product IDs."
+        )
+
+    images["product_id"] = images["product_id"].astype(str)
+    catalogue["product_id"] = catalogue["product_id"].astype(str)
+    image_lookup = images.set_index("product_id")
+    for _, product in catalogue.iterrows():
+        image = image_lookup.loc[product["product_id"]]
+        if (
+            image["product_name"] != product["product_name"]
+            or image["brand"] != product["brand"]
+        ):
+            raise ValueError(
+                "Image mapping metadata does not match catalogue product "
+                f"{product['product_id']}."
+            )
+        if image["match_status"] not in {
+            "Exact Match",
+            "Representative",
+            "Unverified",
+        }:
+            raise ValueError(
+                f"Invalid match status for {product['product_id']}."
+            )
+        if image["match_status"] == "Unverified" and image["image_url"]:
+            raise ValueError(
+                "Unverified image mappings must not be displayed as verified."
+            )
+
+    return catalogue, images
 
 
 def is_missing(value):
@@ -974,4 +1057,47 @@ if recommendations is not None:
             start=1,
         ):
             with recommendation_columns[rank - 1]:
-                show_product_card(product, rank=rank) 
+                show_product_card(product, rank=rank)
+
+st.divider()
+st.markdown(
+    '<div class="section-heading">Real Product Catalogue — Browse Only</div>',
+    unsafe_allow_html=True,
+)
+st.info(
+    "This catalogue is separate from the demo recommender. Existing customer "
+    "profiles, purchase history, and recommendations are synthetic and are "
+    "not linked to these real products."
+)
+
+try:
+    real_catalogue, real_image_mapping = load_real_catalogue()
+except Exception as exc:
+    st.error(f"Could not load the separate real-product catalogue: {exc}")
+else:
+    categories = real_catalogue["category"].drop_duplicates().tolist()
+    selected_category = st.selectbox(
+        "Browse category",
+        categories,
+        key="real_catalogue_category",
+    )
+    visible_products = real_catalogue[
+        real_catalogue["category"] == selected_category
+    ]
+    image_details = real_image_mapping.set_index("product_id")
+    catalogue_columns = st.columns(3)
+
+    for index, (_, product) in enumerate(visible_products.iterrows()):
+        with catalogue_columns[index % len(catalogue_columns)]:
+            with st.container(border=True):
+                image = image_details.loc[product["product_id"]]
+                image_url = image["image_url"]
+                if image_url and image_url_is_available(image_url):
+                    st.image(image_url, width="stretch")
+                else:
+                    st.info("Image unavailable: no verified image URL is recorded.")
+                st.markdown(f"**{product['product_name']}**")
+                st.caption(
+                    f"{product['category']} | {product['subcategory']} | "
+                    f"{product['brand']}"
+                )
