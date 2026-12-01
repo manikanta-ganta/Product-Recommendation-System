@@ -75,6 +75,14 @@ FALLBACK_IMAGE_URLS = {
     "Sports": "https://thumb.wikimedia.org/wikipedia/commons/thumb/8/8d/Mammothbasketball.JPG/960px-Mammothbasketball.JPG",
 }
 
+PRODUCTS_WITHOUT_FALLBACK_IMAGES = {
+    "P200208",
+    "P200318",
+    "P200249",
+    "P200549",
+    "P200367",
+}
+
 SHOWCASE_CUSTOMER_IDS = ("C101778", "C102223")
 CATALOGUE_CSV_NAMES = {
     "products_catalogue.csv",
@@ -296,7 +304,11 @@ def show_product_card(product, rank=None, selected=False, button_key=None):
         display_details = PRODUCT_DISPLAY_DETAILS.get(str(product_id), {})
         image_url = display_details.get("image_url") or product.get("image_url")
         category = product.get("category")
-        fallback_url = FALLBACK_IMAGE_URLS.get(str(category))
+        fallback_url = (
+            None
+            if str(product_id) in PRODUCTS_WITHOUT_FALLBACK_IMAGES
+            else FALLBACK_IMAGE_URLS.get(str(category))
+        )
 
         if image_url_is_available(image_url):
             st.image(str(image_url), width="stretch")
