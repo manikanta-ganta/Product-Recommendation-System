@@ -78,6 +78,7 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
             "REAL-BOOK-004",
             "REAL-BOOK-005",
             "REAL-ELEC-001",
+            "REAL-ELEC-002",
             "REAL-ELEC-003",
             "REAL-ELEC-004",
             "REAL-ELEC-005",
@@ -88,6 +89,8 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
             "REAL-BEA-005",
             "REAL-FASH-003",
             "REAL-FASH-005",
+            "REAL-FASH-002",
+            "REAL-FASH-004",
             "REAL-HOME-001",
             "REAL-HOME-002",
             "REAL-HOME-003",
@@ -178,7 +181,7 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
         exact_images = [
             row for row in self.images if row["match_status"] == "Exact Match"
         ]
-        self.assertEqual(len(exact_images), 26)
+        self.assertEqual(len(exact_images), 29)
 
         for image in exact_images:
             with self.subTest(product_id=image["product_id"]):
@@ -197,6 +200,7 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
     def test_verified_image_urls_map_to_the_expected_product_ids(self):
         expected_urls = {
             "REAL-ELEC-001": "https://cdn.opstatics.com/store/20170907/assets/images/events/2020/07/tws/pc/white1.png",
+            "REAL-ELEC-002": "https://dk.jbl.com/dw/image/v2/BFND_PRD/on/demandware.static/-/Sites-masterCatalog_Harman/default/dwdee0b6fa/03.JBL_Live_Beam_3_ProductImage_Front_Black.png?sh=680&sw=680",
             "REAL-ELEC-003": "https://cdn.opstatics.com/store/20170907/assets/images/events/instant-noodle/19821/design/back-green.png",
             "REAL-ELEC-004": "https://cdsassets.apple.com/live/SZLF0YNV/images/sp/111876_sp830-iphone12-ios14-2x.png",
             "REAL-ELEC-005": "https://fdn2.gsmarena.com/vv/bigpic/samsung-galaxy-s24-ultra-5g-sm-s928-stylus.jpg",
@@ -206,6 +210,8 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
             "REAL-BEA-004": "https://www.lakmeindia.com/cdn/shop/files/27444_S1-8901030978104_1024x.jpg?v=1738739397",
             "REAL-BEA-005": "https://cdn.shopify.com/s/files/1/0014/3514/0183/files/27924_H-8901030539640.jpg?v=1709297845",
             "REAL-FASH-003": "https://static.nike.com/a/images/t_web_pdp_936_v2/f_auto%2Cu_9ddf04c7-2a9a-4d76-add1-d15af8f0263d%2Cc_scale%2Cfl_relative%2Cw_1.0%2Ch_1.0%2Cfl_layer_apply/0296b4f6-93a8-4625-b842-c3002fe254ef/AS%2BM%2BNK%2BSOLO%2BBB%2BLS%2BCREW.png",
+            "REAL-FASH-002": "https://adn-static1.nykaa.com/nykdesignstudio-images/pub/media/catalog/product/5/3/5324c8eNike-HJ1991-010_1.jpg?rnd=20200526195200&tr=w-1536&fm=jpg",
+            "REAL-FASH-004": "https://static.nike.com/a/images/t_PDP_1728_v1/f_jpg,q_auto:eco,u_9ddf04c7-2a9a-4d76-add1-d15af8f0263d,c_scale,fl_relative,w_1.0,h_1.0,fl_layer_apply/d4e97132-82da-4fbf-a1f0-de2abd76b44d/AS+M+NK+DF+24.7+IS+SS+TOP.png",
             "REAL-FASH-005": "https://www.nike.com.kw/dw/image/v2/BDVB_PRD/on/demandware.static/-/Sites-akeneo-master-catalog/default/dwba291576/nk/349/0/8/8/7/e/3490887e_2022_414f_9fe7_a3de9658f88c.png",
             "REAL-BOOK-001": "https://covers.openlibrary.org/b/id/15155833-L.jpg",
             "REAL-BOOK-002": "https://covers.openlibrary.org/b/id/10226290-L.jpg",
@@ -250,10 +256,7 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
         }
         supported_types = {"image/jpeg", "image/png", "image/webp"}
         unverified_ids = {
-            "REAL-ELEC-002",
             "REAL-FASH-001",
-            "REAL-FASH-002",
-            "REAL-FASH-004",
         }
         images_by_id = {image["product_id"]: image for image in self.images}
 
@@ -272,13 +275,13 @@ class ProductCatalogueIntegrityTests(unittest.TestCase):
             self.assertIsNone(catalogue_image_source(image, ROOT))
 
     def test_unverified_products_have_no_renderable_image_source(self):
-        jbl_live_beam = next(
+        full_zip_jacket = next(
             image
             for image in self.images
-            if image["product_id"] == "REAL-ELEC-002"
+            if image["product_id"] == "REAL-FASH-001"
         )
-        self.assertEqual(jbl_live_beam["match_status"], "Unverified")
-        self.assertEqual(jbl_live_beam["image_url"], "")
+        self.assertEqual(full_zip_jacket["match_status"], "Unverified")
+        self.assertEqual(full_zip_jacket["image_url"], "")
 
         for image in self.images:
             if image["match_status"] == "Unverified":
