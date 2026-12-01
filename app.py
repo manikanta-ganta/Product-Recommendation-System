@@ -6,6 +6,9 @@ from urllib.request import Request, urlopen
 import pandas as pd
 import streamlit as st
 
+from catalogue_images import catalogue_image_source, resolve_local_catalogue_image
+from recommendation_schema import add_model_discount_feature
+
 try:
     from recommendation import recommend_products
 except Exception as exc:
@@ -191,13 +194,17 @@ def load_real_catalogue():
             "Exact Match",
             "Representative",
             "Unverified",
+            "Unavailable",
         }:
             raise ValueError(
                 f"Invalid match status for {product['product_id']}."
             )
-        if image["match_status"] == "Unverified" and image["image_url"]:
+        if (
+            image["match_status"] in {"Unverified", "Unavailable"}
+            and image["image_url"]
+        ):
             raise ValueError(
-                "Unverified image mappings must not be displayed as verified."
+                "Unverified or unavailable image mappings must not have an image URL."
             )
 
     return catalogue, images
@@ -215,6 +222,9 @@ def is_missing(value):
 def image_url_is_available(url):
     if not url or is_missing(url):
         return False
+
+    if resolve_local_catalogue_image(url, Path(__file__).resolve().parent):
+        return True
 
     try:
         request = Request(
@@ -274,6 +284,7 @@ def reset_customer_selection():
     st.session_state.selected_product_id = None
     st.session_state.recommendations = None
     st.session_state.recommendation_error = None
+    st.session_state.recommendation_notice = None
 
 
 PRODUCT_DISPLAY_DETAILS = {}
@@ -346,6 +357,7 @@ def show_product_card(product, rank=None, selected=False, button_key=None):
                 st.session_state.selected_product_id = product.get("product_id")
                 st.session_state.recommendations = None
                 st.session_state.recommendation_error = None
+                st.session_state.recommendation_notice = None
                 st.rerun()
 
 
@@ -987,6 +999,9 @@ else:
                             purchased_ids | {selected_product_id}
                         )
                     ].drop_duplicates(subset=["product_id"]).copy()
+                    recommendation_products = add_model_discount_feature(
+                        related_products
+                    )
 
                     customer_details = {
                         "customer_id": customer_id,
@@ -1003,39 +1018,52 @@ else:
                             f"recommendation.py: {RECOMMENDATION_IMPORT_ERROR}"
                         )
 
-                    recommendations = recommend_products(
-                        customer_details,
-                        related_products,
-                    )
-
-                    if not isinstance(recommendations, pd.DataFrame):
-                        recommendations = pd.DataFrame(recommendations)
-
-                    recommendation_ids = recommendations["product_id"].astype(str)
-                    recommendation_in_stock = (
-                        recommendations["stock_status"]
-                        .astype(str)
-                        .str.strip()
-                        .str.casefold()
-                        .eq("in stock")
-                    )
-                    recommendations = recommendations.loc[
-                        recommendations["category"].eq(
-                            selected_product["category"]
+                    if recommendation_products is None:
+                        st.session_state.recommendations = pd.DataFrame()
+                        st.session_state.recommendation_error = None
+                        st.session_state.recommendation_notice = (
+                            "Similar products are unavailable because the source "
+                            "data does not include the discount_pct feature "
+                            "required by the existing model."
                         )
-                        & recommendation_in_stock
-                        & ~recommendation_ids.isin(
-                            purchased_ids | {selected_product_id}
+                    else:
+                        recommendations = recommend_products(
+                            customer_details,
+                            recommendation_products,
                         )
-                    ].drop_duplicates(subset=["product_id"]).head(5)
 
-                    st.session_state.recommendations = recommendations
-                    st.session_state.recommendation_error = None
+                        if not isinstance(recommendations, pd.DataFrame):
+                            recommendations = pd.DataFrame(recommendations)
+
+                        recommendation_ids = recommendations["product_id"].astype(str)
+                        recommendation_in_stock = (
+                            recommendations["stock_status"]
+                            .astype(str)
+                            .str.strip()
+                            .str.casefold()
+                            .eq("in stock")
+                        )
+                        recommendations = recommendations.loc[
+                            recommendations["category"].eq(
+                                selected_product["category"]
+                            )
+                            & recommendation_in_stock
+                            & ~recommendation_ids.isin(
+                                purchased_ids | {selected_product_id}
+                            )
+                        ].drop_duplicates(subset=["product_id"]).head(5)
+
+                        st.session_state.recommendations = recommendations
+                        st.session_state.recommendation_error = None
+                        st.session_state.recommendation_notice = None
 
             except Exception as exc:
                 st.session_state.recommendations = None
                 st.session_state.recommendation_error = str(exc)
+                st.session_state.recommendation_notice = None
 
+if st.session_state.get("recommendation_notice"):
+    st.info(st.session_state.recommendation_notice)
 if st.session_state.get("recommendation_error"):
     st.error(st.session_state.recommendation_error)
 
@@ -1091,13 +1119,28 @@ else:
         with catalogue_columns[index % len(catalogue_columns)]:
             with st.container(border=True):
                 image = image_details.loc[product["product_id"]]
-                image_url = image["image_url"]
-                if image_url and image_url_is_available(image_url):
-                    st.image(image_url, width="stretch")
+                image_source = catalogue_image_source(
+                    image,
+                    Path(__file__).resolve().parent,
+                )
+                if image_source:
+                    st.image(str(image_source), width="stretch")
                 else:
                     st.info("Image unavailable: no verified image URL is recorded.")
+                if image["match_status"] != "Unverified":
+                    st.caption(
+                        f"Image verified as {image['match_status']} "
+                        f"on {image['verification_date']}."
+                    )
+                    if image["source_page"]:
+                        st.markdown(
+                            f"[Image source]({image['source_page']})",
+                            unsafe_allow_html=False,
+                        )
                 st.markdown(f"**{product['product_name']}**")
                 st.caption(
                     f"{product['category']} | {product['subcategory']} | "
                     f"{product['brand']}"
                 )
+
+                #streamlit run app.py

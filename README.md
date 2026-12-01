@@ -41,23 +41,35 @@ deliberate rather than inferred.
 ### Image provenance and verification
 
 `products_catalogue_images.csv` is a separate one-to-one mapping keyed by
-`product_id`. Its schema records the product name and brand, direct image URL,
-match status, HTTP status, response content type, detected image type, final
-redirect URL, source page, verification note, and verification date.
+`product_id`. It records the product name and brand, image URL, match status,
+HTTP status, response content type, detected image type, final redirect URL,
+source page, verification note, and verification date. Five book covers are
+currently marked `Exact Match`: each cover was downloaded for inspection,
+decoded successfully as JPEG, visually checked for the exact title and author,
+and revalidated with an HTTP GET and HEAD request returning 200 and
+`image/jpeg`. The Open Library work records provide the source-page provenance:
 
-The six files in `_catalogue_review` are contact sheets, not the underlying
-candidate URL records. The prior review notes report 30 successful HTTP GETs,
-valid image signatures, successful Pillow loads, and no duplicate image
-hashes. However, the exact candidate URLs and their source pages are not present
-in this checkout, so those results cannot be tied to individual catalogue
-rows or independently revalidated here. All 30 mapping rows are therefore
-honestly marked `Unverified` with no asserted image URL; the browse-only UI
-shows an image-unavailable message rather than reusing synthetic product
-images. Do not mark an image `Exact Match` unless its actual image is visually
+- [Harry Potter and the Philosopher's Stone](https://openlibrary.org/works/OL82563W)
+- [Piranesi](https://openlibrary.org/works/OL20893680W)
+- [The Priory of the Orange Tree](https://openlibrary.org/works/OL20157354W)
+- [The Song of Achilles](https://openlibrary.org/works/OL16509148W)
+- [A Court of Thorns and Roses](https://openlibrary.org/works/OL17352669W)
+
+The downloaded covers were used only for verification and are not copied into
+the repository; the catalogue links to their Open Library cover URLs. This
+avoids redistributing third-party cover artwork as local project assets. The
+other 25 images remain `Unverified` because the checked-out project contained
+contact sheets but not the candidate URLs or per-product source-page metadata.
+They have no image URL and the browse-only UI displays an image-unavailable
+message. Do not mark an image `Exact Match` unless its actual image is visually
 checked against the specific product/model. For future verification, record
 each direct URL and source page, make a GET request, retain status/content type
 and final URL, check the response signature and decode it with Pillow, then
 visually confirm the model and check for duplicate URL/content hashes.
+
+The UI also supports local images placed under `assets/product_images/`.
+`catalogue_images.py` rejects missing files and paths that escape that directory;
+the integrity tests cover both valid and invalid local paths.
 
 The legacy `product_images.csv` is not used by the real catalogue. It remains
 the image map for the existing synthetic product cards. `product_image_audit.csv`
